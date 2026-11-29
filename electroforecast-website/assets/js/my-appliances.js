@@ -12,16 +12,10 @@
   function sourceLabel(value) {
     return {
       nameplate_label:'Nameplate label', user_manual:'User manual',
-      retailer_specs:'Retailer specifications', manual_estimate:'Manual estimate'
+      retailer_specs:'Retailer specifications', online_source:'Online source', manual_estimate:'Manual estimate'
     }[value] || ElectroAPI.titleCase(value);
   }
 
-  function renderSummary() {
-    const daily = state.appliances.reduce((total,item)=>total + Number(item.estimated_daily_kwh),0);
-    $('#my-count').textContent = state.appliances.length;
-    $('#my-daily').textContent = `${daily.toFixed(2)} kWh`;
-    $('#my-pending').textContent = state.submissions.filter(item=>item.verification_status==='pending').length;
-  }
 
   // Every household appliance comes from an admin-approved rating, so each name carries a verified mark.
   const VERIFIED_ICON = '<span class="verified-icon" role="img" aria-label="Verified rating" title="Verified rating (approved by an administrator)">'
@@ -99,7 +93,6 @@
     renderAppliances();
     renderSubmissionStage();
     renderRecentlyDeleted();
-    renderSummary();
     feather.replace({ 'stroke-width':2 });
   }
 
@@ -127,6 +120,8 @@
     ['#manual-name','#manual-brand','#manual-model','#manual-watts'].forEach(selector=>{ $(selector).readOnly = locked; });
     $('#manual-category').disabled = locked;
     $('#manual-source').disabled = locked;
+    $('#manual-source-url').readOnly = locked;
+    syncNameplateField();
     $('#manual-lock-note').hidden = !locked;
   }
 
@@ -231,6 +226,7 @@
     $('#manual-quantity').value = record.quantity;
     $('#manual-hours').value = record.avg_daily_usage_hours;
     $('#manual-source').value = record.source_of_info;
+    $('#manual-source-url').value = record.source_url || '';
     $('#manual-confirm').checked = false;
     $('#manual-lock-note').hidden = false;
     $('#manual-lock-note span').textContent = 'Only household quantity and average hours per day can be changed. Your original submission is not modified.';
@@ -282,6 +278,22 @@
     finally { button.disabled = false; }
   }
 
+  // The nameplate photo is required only for new "Nameplate label" submissions.
+  function syncNameplateField() {
+    const needed = $('#manual-source').value === 'nameplate_label' && !$('#manual-source').disabled;
+    $('#manual-nameplate-field').hidden = !needed;
+    $('#manual-nameplate').required = needed;
+    if (!needed) ElectroPhotoPicker.clear('manual');
+    const linkable = ['online_source','retailer_specs'].includes($('#manual-source').value);
+    $('#manual-source-url-field').hidden = !linkable;
+    if (!linkable && !$('#manual-source').disabled) $('#manual-source-url').value = '';
+    // Online and retailer sources must name the page they came from.
+    const linkRequired = linkable && !$('#manual-source').disabled;
+    $('#manual-source-url').required = linkRequired;
+    $('#manual-source-url-field .optional-tag').textContent = linkRequired ? 'Required' : 'Optional';
+    $('#manual-source-url-field .optional-tag').classList.toggle('is-required', linkRequired);
+  }
+
   async function submitManual(event) {
     event.preventDefault();
     const button = $('#save-manual-appliance');
@@ -291,7 +303,7 @@
         await ElectroAPI.request(`/api/my-appliances/${state.editingInventory.inventory_id}`, {method:'PATCH',body:{quantity:$('#manual-quantity').value,avg_daily_usage_hours:$('#manual-hours').value}});
         ElectroAPI.notify('Household quantity and usage updated.');
       } else {
-        await ElectroAPI.request('/api/appliances', {method:'POST',body:Object.fromEntries(new FormData(event.currentTarget).entries())});
+        await ElectroAPI.request('/api/appliances', {method:'POST',body:new FormData(event.currentTarget)});
         ElectroAPI.notify('New appliance submitted for administrator validation.');
       }
       closeLibrary();
@@ -372,6 +384,8 @@
   $('#catalog-hours').addEventListener('input',updateLoadPreview);
   $('#catalog-customize-form').addEventListener('submit',submitCatalog);
   $('#manual-appliance-form').addEventListener('submit',submitManual);
+  $('#manual-source').addEventListener('change',syncNameplateField);
+  ElectroPhotoPicker.init('manual');
   document.addEventListener('keydown',event=>{
     if (event.key !== 'Escape') return;
     if (!$('#appliance-library-modal').hidden) closeLibrary();

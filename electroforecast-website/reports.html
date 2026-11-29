@@ -113,10 +113,10 @@ ElectroShell.mount('reports', 'Reports');
       }
     },
     backtest: {
-      hint: 'MAPE and RMSE of every candidate model on each held-out year.',
+      hint: 'MAE, RMSE and MAPE of every candidate model on each held-out year.',
       async rows() {
         const run = await activeRun('monthly_energy');
-        return [['model', 'fold', 'mape', 'rmse'], ...(run.metrics.backtest || []).map(r => [r.model_name, r.fold, r.mape, r.rmse])];
+        return [['model', 'fold', 'mae_mwh', 'rmse_mwh', 'mape_pct'], ...(run.metrics.backtest || []).map(r => [r.model_name, r.fold, r.mae, r.rmse, r.mape])];
       }
     },
     demand: {
@@ -198,15 +198,17 @@ ElectroShell.mount('reports', 'Reports');
     const bt = m.backtest || [];
     const folds = [...new Set(bt.map(r => r.fold))].sort();
     const models = [...new Set(bt.map(r => r.model_name))];
-    const mape = (model, fold) => { const r = bt.find(x => x.model_name === model && x.fold === fold); return r ? r.mape : NaN; };
-    const mean = model => { const v = folds.map(f => mape(model, f)).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; };
-    models.sort((a, b) => mean(a) - mean(b));
-    document.getElementById('backtestSub').textContent = `Rolling-origin backtest, MAPE per held-out year · selected: ${ElectroAPI.modelLabel(m.selected_model || run.model_name)}`;
-    document.getElementById('backtestHead').innerHTML = `<tr><th>Model</th>${folds.map(f => `<th>${esc(f)}</th>`).join('')}<th>Mean</th></tr>`;
+    const metric = (model, fold, key) => { const r = bt.find(x => x.model_name === model && x.fold === fold); return r && Number.isFinite(r[key]) ? r[key] : NaN; };
+    const mean = (model, key) => { const v = folds.map(f => metric(model, f, key)).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; };
+    const mwh = v => Number.isFinite(v) ? v.toFixed(1) : '—';
+    models.sort((a, b) => mean(a, 'mape') - mean(b, 'mape'));
+    document.getElementById('backtestSub').textContent = `Rolling-origin backtest on each held-out year · MAE and RMSE in MWh · selected: ${ElectroAPI.modelLabel(m.selected_model || run.model_name)}`;
+    document.getElementById('backtestHead').innerHTML = `<tr><th>Model</th>${folds.map(f => `<th>MAPE ${esc(f)}</th>`).join('')}<th>Mean MAE</th><th>Mean RMSE</th><th>Mean MAPE</th></tr>`;
     document.getElementById('backtestRows').innerHTML = models.length ? models.map(model => {
       const selected = model === (m.selected_model || run.model_name);
       const tag = selected ? ' <span class="badge low">Selected</span>' : model === 'seasonal_naive' ? ' <span class="badge neutral">Baseline</span>' : '';
-      return `<tr><td><b>${esc(ElectroAPI.modelLabel(model))}</b>${tag}</td>${folds.map(f => `<td>${esc(pct(mape(model, f)))}</td>`).join('')}<td><b>${esc(pct(mean(model)))}</b></td></tr>`;
+      return `<tr><td><b>${esc(ElectroAPI.modelLabel(model))}</b>${tag}</td>${folds.map(f => `<td>${esc(pct(metric(model, f, 'mape')))}</td>`).join('')}
+        <td>${esc(mwh(mean(model, 'mae')))}</td><td>${esc(mwh(mean(model, 'rmse')))}</td><td><b>${esc(pct(mean(model, 'mape')))}</b></td></tr>`;
     }).join('') : '<tr><td class="text-muted">No backtest stored for this run.</td></tr>';
     const n = m.nested;
     document.getElementById('nestedNote').textContent = n

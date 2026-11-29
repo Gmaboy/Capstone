@@ -65,7 +65,12 @@ CREATE TABLE IF NOT EXISTS appliances (
   quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity BETWEEN 1 AND 50),
   avg_daily_usage_hours REAL NOT NULL DEFAULT 0 CHECK (avg_daily_usage_hours >= 0 AND avg_daily_usage_hours <= 24),
   source_of_info TEXT NOT NULL DEFAULT 'nameplate_label'
-    CHECK (source_of_info IN ('nameplate_label','user_manual','manual_estimate','retailer_specs')),
+    CHECK (source_of_info IN ('nameplate_label','user_manual','manual_estimate','retailer_specs','online_source')),
+  source_url TEXT,
+  nameplate_image_filename TEXT,
+  nameplate_image_original_name TEXT,
+  nameplate_image_mime TEXT,
+  nameplate_image_size_bytes INTEGER,
   copied_from_appliance_id INTEGER,
   removed_at TEXT,
   verification_status TEXT NOT NULL DEFAULT 'pending'

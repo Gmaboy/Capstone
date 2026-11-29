@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta
 from functools import wraps
 from pathlib import Path
 from typing import Any, Iterator
+from urllib.parse import urlparse
 
 from flask import Flask, jsonify, redirect, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -21,6 +22,31 @@ DATABASE_PATH = Path(os.environ.get("ELECTROFORECAST_DB", ROOT / "database" / "e
 SCHEMA_PATH = ROOT / "database" / "schema.sqlite.sql"
 BILL_IMAGE_DIR = Path(os.environ.get("ELECTROFORECAST_UPLOADS", ROOT / "database" / "uploads" / "bills"))
 BILL_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+# Nameplate photos live next to the bill pictures.
+NAMEPLATE_IMAGE_DIR = BILL_IMAGE_DIR.parent / "nameplates"
+# Sources a household may pick today; "user_manual" stays valid only on old records.
+HOUSEHOLD_APPLIANCE_SOURCES = ("nameplate_label", "online_source", "retailer_specs", "manual_estimate")
+ALL_APPLIANCE_SOURCES = ("nameplate_label", "user_manual", "manual_estimate", "retailer_specs", "online_source")
+OLD_SOURCE_CHECK = "CHECK (source_of_info IN ('nameplate_label','user_manual','manual_estimate','retailer_specs'))"
+NEW_SOURCE_CHECK = "CHECK (source_of_info IN ('nameplate_label','user_manual','manual_estimate','retailer_specs','online_source'))"
+
+
+def allow_online_source(db: sqlite3.Connection) -> None:
+    """Older databases list the allowed sources in a CHECK rule; add "online_source" to it.
+
+    Only widens the rule (every saved row already passes), so the table data is untouched.
+    """
+    row = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='appliances'").fetchone()
+    if not row or "'online_source'" in row["sql"] or OLD_SOURCE_CHECK not in row["sql"]:
+        return
+    version = db.execute("PRAGMA schema_version").fetchone()[0]
+    db.execute("PRAGMA writable_schema=ON")
+    db.execute(
+        "UPDATE sqlite_master SET sql=? WHERE type='table' AND name='appliances'",
+        (row["sql"].replace(OLD_SOURCE_CHECK, NEW_SOURCE_CHECK),),
+    )
+    db.execute(f"PRAGMA schema_version={int(version) + 1}")
+    db.execute("PRAGMA writable_schema=OFF")
 
 app = Flask(__name__, static_folder=None)
 app.config.update(
@@ -127,6 +153,17 @@ def initialize_database() -> None:
             )
         if "removed_at" not in appliance_columns:
             db.execute("ALTER TABLE appliances ADD COLUMN removed_at TEXT")
+        if "source_url" not in appliance_columns:
+            db.execute("ALTER TABLE appliances ADD COLUMN source_url TEXT")
+        allow_online_source(db)
+        for column_name, column_type in (
+            ("nameplate_image_filename", "TEXT"),
+            ("nameplate_image_original_name", "TEXT"),
+            ("nameplate_image_mime", "TEXT"),
+            ("nameplate_image_size_bytes", "INTEGER"),
+        ):
+            if column_name not in appliance_columns:
+                db.execute(f"ALTER TABLE appliances ADD COLUMN {column_name} {column_type}")
         household_appliance_columns = {
             row["name"] for row in db.execute("PRAGMA table_info(household_appliances)")
         }
@@ -529,7 +566,7 @@ def login_destination(user_id: int, role: str) -> str:
         landing_page = load_user_settings(db, user_id)["landing_page"]
     return {
         "forecasting": "forecasting.html",
-        "demand_classification": "demand-classification.html",
+        "demand_classification": "forecasting.html#demand",
     }.get(landing_page, default_page)
 
 
@@ -571,14 +608,25 @@ def id_list(data: dict[str, Any], key: str, maximum: int = 100) -> list[int]:
 
 
 def bill_image_upload(required: bool = True) -> dict[str, Any] | None:
-    uploaded = request.files.get("bill_image")
+    return image_upload("bill_image", "Bill picture",
+                        "A clear picture of the electricity bill is required", "bill", required)
+
+
+def nameplate_image_upload(required: bool = True) -> dict[str, Any] | None:
+    return image_upload("nameplate_image", "Nameplate photo",
+                        "A clear photo of the appliance nameplate label is required", "nameplate", required)
+
+
+def image_upload(field: str, label: str, missing_message: str, fallback_name: str,
+                 required: bool = True) -> dict[str, Any] | None:
+    uploaded = request.files.get(field)
     if not uploaded or not uploaded.filename:
         if required:
-            raise ValueError("A clear picture of the electricity bill is required")
+            raise ValueError(missing_message)
         return None
     contents = uploaded.read(BILL_IMAGE_MAX_BYTES + 1)
     if len(contents) > BILL_IMAGE_MAX_BYTES:
-        raise ValueError("Bill picture must be 5 MB or smaller")
+        raise ValueError(f"{label} must be 5 MB or smaller")
     if contents.startswith(b"\xff\xd8\xff"):
         extension, mime_type = "jpg", "image/jpeg"
     elif contents.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -586,8 +634,8 @@ def bill_image_upload(required: bool = True) -> dict[str, Any] | None:
     elif len(contents) >= 12 and contents[:4] == b"RIFF" and contents[8:12] == b"WEBP":
         extension, mime_type = "webp", "image/webp"
     else:
-        raise ValueError("Bill picture must be a valid JPG, PNG, or WebP image")
-    original_name = secure_filename(uploaded.filename)[:255] or f"bill.{extension}"
+        raise ValueError(f"{label} must be a valid JPG, PNG, or WebP image")
+    original_name = secure_filename(uploaded.filename)[:255] or f"{fallback_name}.{extension}"
     return {
         "filename": f"{secrets.token_hex(20)}.{extension}",
         "original_name": original_name,
@@ -606,6 +654,17 @@ def delete_bill_image(filename: str | None) -> None:
     if not filename or Path(filename).name != filename:
         return
     (BILL_IMAGE_DIR / filename).unlink(missing_ok=True)
+
+
+def save_nameplate_image(image: dict[str, Any]) -> None:
+    NAMEPLATE_IMAGE_DIR.mkdir(parents=True, exist_ok=True)
+    (NAMEPLATE_IMAGE_DIR / image["filename"]).write_bytes(image["contents"])
+
+
+def delete_nameplate_image(filename: str | None) -> None:
+    if not filename or Path(filename).name != filename:
+        return
+    (NAMEPLATE_IMAGE_DIR / filename).unlink(missing_ok=True)
 
 
 def audit(
@@ -1060,8 +1119,9 @@ def portal_summary():
 APPLIANCE_SELECT = """
 SELECT a.appliance_id, a.appliance_name, a.brand, a.model,
        a.power_rating_watts, a.quantity, a.avg_daily_usage_hours,
-       a.source_of_info, a.verification_status, a.reviewer_notes,
+       a.source_of_info, a.source_url, a.verification_status, a.reviewer_notes,
        a.reviewer_notes_read_at,
+       CASE WHEN a.nameplate_image_filename IS NOT NULL THEN 1 ELSE 0 END AS has_nameplate_image,
        CASE
          WHEN a.reviewer_notes IS NOT NULL
           AND TRIM(a.reviewer_notes) <> ''
@@ -1465,10 +1525,28 @@ def permanently_delete_household_appliances():
     return jsonify(ok=True, deleted_count=len(eligible_ids))
 
 
-def appliance_fields(data: dict[str, Any]) -> dict[str, Any]:
+def source_url_value(data: dict[str, Any]) -> str | None:
+    """Optional web link where the household found the appliance's rating."""
+    value = text_value(data, "source_url")
+    if value is None:
+        return None
+    parsed = urlparse(value)
+    if len(value) > 500 or parsed.scheme not in ("http", "https") or not parsed.netloc or " " in value:
+        raise ValueError("Source link must be a web address starting with http:// or https:// (500 characters max)")
+    return value
+
+
+def require_online_link(fields: dict[str, Any]) -> None:
+    """Online and retailer ratings must say which page they came from."""
+    if fields["source_of_info"] in ("online_source", "retailer_specs") and not fields["source_url"]:
+        raise ValueError("Paste the source link where you found this power rating")
+
+
+def appliance_fields(data: dict[str, Any],
+                     allowed_sources: tuple[str, ...] = HOUSEHOLD_APPLIANCE_SOURCES) -> dict[str, Any]:
     category_id = int(number_value(data, "category_id", minimum=1, maximum=9999))
     source = text_value(data, "source_of_info", True)
-    if source not in ("nameplate_label", "user_manual", "manual_estimate", "retailer_specs"):
+    if source not in allowed_sources:
         raise ValueError("Select a valid source of information")
     return {
         "appliance_name": text_value(data, "appliance_name", True),
@@ -1479,6 +1557,7 @@ def appliance_fields(data: dict[str, Any]) -> dict[str, Any]:
         "quantity": int(number_value(data, "quantity", minimum=1, maximum=50)),
         "avg_daily_usage_hours": number_value(data, "avg_daily_usage_hours", minimum=0, maximum=24),
         "source_of_info": source,
+        "source_url": source_url_value(data),
     }
 
 
@@ -1486,7 +1565,10 @@ def appliance_fields(data: dict[str, Any]) -> dict[str, Any]:
 @require_auth("household")
 def create_appliance():
     try:
-        fields = appliance_fields(json_body())
+        fields = appliance_fields(form_or_json_body())
+        require_online_link(fields)
+        # A nameplate claim needs the nameplate photo so the admin can check it.
+        image = nameplate_image_upload(required=True) if fields["source_of_info"] == "nameplate_label" else None
     except (ValueError, TypeError) as error:
         return jsonify(error=str(error)), 400
     with get_db() as db:
@@ -1497,17 +1579,27 @@ def create_appliance():
         ).fetchone()
         if not category:
             return jsonify(error="Selected category does not exist"), 400
-        cursor = db.execute(
-            """
-            INSERT INTO appliances
-              (household_id, appliance_name, brand, model, category_id,
-               power_rating_watts, quantity, avg_daily_usage_hours, source_of_info)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (household_id, *fields.values()),
-        )
+        photo = (image["filename"], image["original_name"], image["mime_type"], image["size_bytes"]) if image else (None,) * 4
+        if image:
+            save_nameplate_image(image)
+        try:
+            cursor = db.execute(
+                """
+                INSERT INTO appliances
+                  (household_id, appliance_name, brand, model, category_id,
+                   power_rating_watts, quantity, avg_daily_usage_hours, source_of_info, source_url,
+                   nameplate_image_filename, nameplate_image_original_name,
+                   nameplate_image_mime, nameplate_image_size_bytes)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (household_id, *fields.values(), *photo),
+            )
+        except sqlite3.Error:
+            delete_nameplate_image(image["filename"] if image else None)
+            raise
         appliance_id = int(cursor.lastrowid)
-        audit(db, request.current_user["user_id"], "created", "appliance", appliance_id, fields)
+        audit(db, request.current_user["user_id"], "created", "appliance", appliance_id,
+              {**fields, "nameplate_photo_attached": bool(image)})
         row = db.execute(
             APPLIANCE_SELECT + " WHERE a.appliance_id = ?", (appliance_id,)
         ).fetchone()
@@ -1517,12 +1609,14 @@ def create_appliance():
 @app.patch("/api/appliances/<int:appliance_id>")
 @require_auth("household")
 def update_appliance(appliance_id: int):
-    data = json_body()
+    data = form_or_json_body()
     with get_db() as db:
         household_id = household_id_for(request.current_user["user_id"], db)
         existing = db.execute(
             """
-            SELECT appliance_name, copied_from_appliance_id, verification_status
+            SELECT appliance_name, copied_from_appliance_id, verification_status, source_url,
+                   nameplate_image_filename, nameplate_image_original_name,
+                   nameplate_image_mime, nameplate_image_size_bytes
             FROM appliances WHERE appliance_id=? AND household_id=?
             """,
             (appliance_id, household_id),
@@ -1582,19 +1676,46 @@ def update_appliance(appliance_id: int):
             fields = appliance_fields(data)
         except (ValueError, TypeError) as error:
             return jsonify(error=str(error)), 400
+        if "source_url" not in data:
+            # Older forms don't send the link; keep whatever was saved.
+            fields["source_url"] = existing["source_url"]
+        old_photo = existing["nameplate_image_filename"]
+        try:
+            require_online_link(fields)
+            if fields["source_of_info"] == "nameplate_label":
+                # A new photo replaces the old one; without one, the saved photo must exist.
+                image = nameplate_image_upload(required=not old_photo)
+            else:
+                image = None
+        except (ValueError, TypeError) as error:
+            return jsonify(error=str(error)), 400
+        if image:
+            save_nameplate_image(image)
+            photo = (image["filename"], image["original_name"], image["mime_type"], image["size_bytes"])
+        elif fields["source_of_info"] == "nameplate_label":
+            photo = (old_photo, existing["nameplate_image_original_name"],
+                     existing["nameplate_image_mime"], existing["nameplate_image_size_bytes"])
+        else:
+            photo = (None,) * 4
         db.execute(
             """
             UPDATE appliances
             SET appliance_name=?, brand=?, model=?, category_id=?,
                 power_rating_watts=?, quantity=?, avg_daily_usage_hours=?,
-                source_of_info=?, verification_status='pending',
+                source_of_info=?, source_url=?,
+                nameplate_image_filename=?, nameplate_image_original_name=?,
+                nameplate_image_mime=?, nameplate_image_size_bytes=?,
+                verification_status='pending',
                 reviewer_notes=NULL, reviewer_notes_read_at=NULL,
                 reviewed_by=NULL, reviewed_at=NULL, updated_at=?
             WHERE appliance_id=? AND household_id=?
             """,
-            (*fields.values(), now(), appliance_id, household_id),
+            (*fields.values(), *photo, now(), appliance_id, household_id),
         )
-        audit(db, request.current_user["user_id"], "updated", "appliance", appliance_id, fields)
+        if old_photo and old_photo != photo[0]:
+            delete_nameplate_image(old_photo)
+        audit(db, request.current_user["user_id"], "updated", "appliance", appliance_id,
+              {**fields, "nameplate_photo_replaced": bool(image)})
         row = db.execute(
             APPLIANCE_SELECT + " WHERE a.appliance_id = ?", (appliance_id,)
         ).fetchone()
@@ -1736,6 +1857,37 @@ def get_consumption_bill_image(consumption_id: int):
         mime_type = row["bill_image_mime"] or "application/octet-stream"
     return send_from_directory(
         BILL_IMAGE_DIR,
+        filename,
+        mimetype=mime_type,
+        as_attachment=False,
+        download_name=original_name,
+        max_age=0,
+    )
+
+
+@app.get("/api/appliances/<int:appliance_id>/nameplate-image")
+@require_auth("household", "admin", "guimelco", "researcher")
+def get_appliance_nameplate_image(appliance_id: int):
+    with get_db() as db:
+        row = db.execute(
+            """
+            SELECT household_id, nameplate_image_filename, nameplate_image_original_name,
+                   nameplate_image_mime
+            FROM appliances WHERE appliance_id=?
+            """,
+            (appliance_id,),
+        ).fetchone()
+        if not row or not row["nameplate_image_filename"]:
+            return jsonify(error="Nameplate photo not found"), 404
+        if request.current_user["role"] == "household":
+            household_id = household_id_for(request.current_user["user_id"], db)
+            if int(row["household_id"]) != household_id:
+                return jsonify(error="Nameplate photo not found"), 404
+        filename = row["nameplate_image_filename"]
+        original_name = row["nameplate_image_original_name"] or filename
+        mime_type = row["nameplate_image_mime"] or "application/octet-stream"
+    return send_from_directory(
+        NAMEPLATE_IMAGE_DIR,
         filename,
         mimetype=mime_type,
         as_attachment=False,
@@ -2022,6 +2174,8 @@ def admin_submissions(db: sqlite3.Connection, status: str | None) -> list[dict[s
                a.created_at, a.updated_at, u.full_name AS contributor,
                h.barangay, h.municipality, c.category_name,
                a.category_id, a.appliance_name, a.brand, a.model, a.power_rating_watts,
+               a.source_url,
+               CASE WHEN a.nameplate_image_filename IS NOT NULL THEN 1 ELSE 0 END AS has_nameplate_image,
                CASE WHEN a.removed_at IS NOT NULL THEN 1 ELSE 0 END AS removed
         FROM appliances a
         JOIN households h ON h.household_id=a.household_id
@@ -2186,6 +2340,7 @@ SOURCE_LABELS = {
     "user_manual": "User Manual",
     "manual_estimate": "Manual Estimate",
     "retailer_specs": "Retailer Specs",
+    "online_source": "Online Source",
 }
 
 
@@ -2308,7 +2463,7 @@ def edit_approved_appliance(appliance_id: int):
         merged = {key: data.get(key, row[key]) for key in APPLIANCE_SPEC_FIELDS}
         merged.update(quantity=row["quantity"], avg_daily_usage_hours=row["avg_daily_usage_hours"])
         try:
-            fields = appliance_fields(merged)
+            fields = appliance_fields(merged, ALL_APPLIANCE_SOURCES)
         except (ValueError, TypeError) as err:
             return jsonify(error=str(err)), 400
         categories = {r["category_id"]: r["category_name"] for r in db.execute("SELECT * FROM appliance_categories")}
@@ -2902,23 +3057,20 @@ def short_name(full_name: str) -> str:
 
 
 @app.get("/api/contributors")
-@require_auth("admin", "guimelco", "researcher")
+@require_auth("admin", "guimelco", "researcher", "household")
 def api_contributors():
     with get_db() as db:
         rows = db.execute(
             """
-            WITH subs AS (
-              SELECT household_id, verification_status FROM appliances
-              UNION ALL
-              SELECT household_id, verification_status FROM monthly_consumption WHERE deleted_at IS NULL
-            )
+            -- Only appliance submissions count; monthly bills are not ranked.
             SELECT u.full_name, u.created_at, COUNT(*) AS submissions,
-                   SUM(s.verification_status = 'approved') AS approved
-            FROM subs s
-            JOIN households h ON h.household_id = s.household_id
+                   SUM(a.verification_status = 'approved') AS approved
+            FROM appliances a
+            JOIN households h ON h.household_id = a.household_id
             JOIN users u ON u.user_id = h.user_id
             WHERE u.status = 'active'
             GROUP BY h.household_id
+            HAVING approved > 0
             ORDER BY approved DESC, submissions DESC, u.created_at
             """
         ).fetchall()

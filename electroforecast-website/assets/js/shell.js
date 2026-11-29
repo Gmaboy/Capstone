@@ -7,14 +7,13 @@
       { key:"dashboard", label:"Forecast Dashboard", href:"dashboard.html", icon:"trending-up", roles:["admin","guimelco","researcher"] },
     ]},
     { group:"Forecasting", items:[
-      { key:"forecasting", label:"Forecasting", href:"forecasting.html", icon:"trending-up", roles:["admin","guimelco","researcher","household"] },
-      { key:"demand", label:"Demand Classification", href:"demand-classification.html", icon:"activity", roles:["admin","guimelco","researcher","household"] },
-      { key:"explainable", label:"Explainable AI", href:"explainable-ai.html", icon:"cpu", roles:["admin","guimelco","researcher","household"] },
+      { key:"forecasting", label:"AI Forecasting", href:"forecasting.html", icon:"trending-up", roles:["admin","guimelco","researcher","household"] },
     ]},
     { group:"Crowdsourcing", items:[
       { key:"crowdsourced", label:"Crowdsourced Ratings", href:"crowdsourced-ratings.html", icon:"database", roles:["household"] },
       { key:"appliances", label:"My Appliances", href:"my-appliances.html", icon:"zap", roles:["household"] },
       { key:"submissions", label:"My Submissions", href:"my-submissions.html", icon:"clipboard", roles:["household"] },
+      { key:"leaderboard", label:"Contributors", href:"leaderboard.html", icon:"award", roles:["household"] },
       { key:"consumption", label:"Monthly Consumption", href:"monthly-consumption.html", icon:"bar-chart-2", roles:["household"] },
     ]},
     { group:"Data & Reports", items:[

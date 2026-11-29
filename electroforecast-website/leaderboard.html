@@ -18,7 +18,7 @@
 
       <div class="card">
         <div class="card-head">
-          <div><h3>Contributor Leaderboard</h3><div class="card-sub">Households ranked by admin-approved submissions (appliance ratings and bills)</div></div>
+          <div><h3>Contributor Leaderboard</h3><div class="card-sub">Households ranked by their admin-approved appliance submissions. Monthly bills are not counted.</div></div>
           <span class="data-badge crowdsourced">Crowdsourced</span>
         </div>
 
@@ -27,7 +27,7 @@
 
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Rank</th><th>Contributor</th><th>Submissions</th><th>Approved</th><th>Approval rate</th><th>Joined</th></tr></thead>
+            <thead><tr><th>Rank</th><th>Contributor</th><th>Appliances submitted</th><th>Approved</th><th>Approval rate</th><th>Joined</th></tr></thead>
             <tbody id="contributorRows"><tr><td colspan="6" class="text-muted">Loading…</td></tr></tbody>
           </table>
         </div>
@@ -51,7 +51,7 @@ ElectroShell.mount('leaderboard', 'Contributor Leaderboard');
   function render(rows) {
     const body = document.getElementById('contributorRows');
     if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="6"><div class="empty-table"><i data-feather="users"></i><b>No contributors yet</b><span>Households appear here once they submit appliance ratings or bills.</span></div></td></tr>';
+      body.innerHTML = '<tr><td colspan="6"><div class="empty-table"><i data-feather="users"></i><b>No contributors yet</b><span>Households appear here once an administrator approves one of their appliances.</span></div></td></tr>';
       return;
     }
     // Podium order: 2nd, 1st, 3rd.
@@ -60,7 +60,7 @@ ElectroShell.mount('leaderboard', 'Contributor Leaderboard');
       <div class="podium-slot">
         <div class="p-avatar"${big}>${esc(r.initials)}</div>
         <div class="p-name">${esc(r.name)}</div>
-        <div class="p-score">${esc(r.approved)} approved</div>
+        <div class="p-score">${esc(r.approved)} approved appliance${r.approved === 1 ? '' : 's'}</div>
         <div class="podium-bar ${medal}">${esc(r.rank)}</div>
       </div>`).join('');
     document.getElementById('podiumDivider').hidden = false;
@@ -76,7 +76,7 @@ ElectroShell.mount('leaderboard', 'Contributor Leaderboard');
     if (window.feather) feather.replace();
   }).catch(error => {
     if (error.status === 401) { window.location.href = 'login.html'; return; }
-    const msg = error.status === 403 ? 'Only admin, GUIMELCO staff, and researcher accounts can view contributors.' : 'Contributors are unavailable right now.';
+    const msg = error.status === 403 ? 'You do not have access to the contributor leaderboard.' : 'Contributors are unavailable right now.';
     if (error.status !== 403) ElectroAPI.notify(error.message, 'error');
     document.getElementById('contributorRows').innerHTML = `<tr><td colspan="6" class="text-muted">${esc(msg)}</td></tr>`;
   });

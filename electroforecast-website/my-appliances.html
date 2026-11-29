@@ -27,21 +27,6 @@
         </div>
       </section>
 
-      <section class="portal-kpis row-3" aria-label="Appliance summary">
-        <article class="portal-kpi">
-          <span class="kpi-icon blue"><i data-feather="zap"></i></span>
-          <div><div class="kpi-label">Registered Appliances</div><div class="kpi-value" id="my-count">0</div><div class="text-sm text-muted">Household inventory</div></div>
-        </article>
-        <article class="portal-kpi">
-          <span class="kpi-icon amber"><i data-feather="activity"></i></span>
-          <div><div class="kpi-label">Estimated Daily Load</div><div class="kpi-value" id="my-daily">0 kWh</div><div class="text-sm text-muted">Quantity × hours × wattage</div></div>
-        </article>
-        <article class="portal-kpi">
-          <span class="kpi-icon purple"><i data-feather="clock"></i></span>
-          <div><div class="kpi-label">Pending Validation</div><div class="kpi-value" id="my-pending">0</div><div class="text-sm text-muted">Manually entered appliances only</div></div>
-        </article>
-      </section>
-
       <section class="card portal-table-card">
         <div class="card-head">
           <div><div class="card-title-row"><h3>Household Appliance List</h3><span class="badge verified" id="inventory-badge"><span class="badge-dot"></span><span id="inventory-count">0</span>&nbsp;In Inventory</span></div><div class="card-sub">Only appliances in this list count toward your household load.</div></div>
@@ -138,7 +123,9 @@
         <div class="field"><label for="manual-hours">Average Hours / Day *</label><input type="number" id="manual-hours" name="avg_daily_usage_hours" min="0" max="24" step="0.1" required></div>
       </div>
       <div class="load-preview edit-only"><span>Estimated household load</span><b id="edit-load-preview">0.00 kWh/day</b></div>
-      <div class="field technical-field"><label for="manual-source">Source of Information *</label><select id="manual-source" name="source_of_info" required><option value="nameplate_label">Nameplate label</option><option value="user_manual">User manual</option><option value="retailer_specs">Retailer specifications</option><option value="manual_estimate">Manual estimate</option></select></div>
+      <div class="field technical-field"><label for="manual-source">Source of Information *</label><select id="manual-source" name="source_of_info" required><option value="nameplate_label">Nameplate label</option><option value="online_source">Online source (website / Google search)</option><option value="retailer_specs">Retailer specifications</option><option value="manual_estimate">Manual estimate</option></select></div>
+      <div class="field technical-field nameplate-field" id="manual-nameplate-field"><label for="manual-nameplate">Nameplate Photo <span class="required-mark">*</span></label><input type="file" id="manual-nameplate" name="nameplate_image" accept="image/jpeg,image/png,image/webp"><input type="file" id="manual-nameplate-camera" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true"><div class="photo-pick"><button type="button" class="btn btn-secondary" data-photo-pick="file"><i data-feather="folder"></i> Choose File</button><button type="button" class="btn btn-secondary" data-photo-pick="camera"><i data-feather="camera"></i> Take Picture</button></div><div class="bill-upload-preview" id="manual-nameplate-preview" hidden><img alt="Selected nameplate photo"><span></span><button type="button" class="btn btn-ghost btn-sm" data-photo-remove aria-label="Remove photo"><i data-feather="x"></i></button></div><div class="hint" id="manual-nameplate-hint">Take a clear photo of the label on the appliance showing the watts (W). JPG, PNG or WebP, up to 5 MB.</div></div>
+      <div class="field technical-field source-link-field" id="manual-source-url-field"><label for="manual-source-url">Source Link <span class="optional-tag">Optional</span></label><input type="url" id="manual-source-url" name="source_url" maxlength="500" inputmode="url" autocomplete="off" placeholder="https://… (where you found the power rating)" pattern="https?://.+"><div class="hint">Paste the page where you found the power rating (for example a Google result or the brand&#39;s website) so the administrator can check it.</div></div>
       <label class="checkbox-row form-confirmation"><input type="checkbox" id="manual-confirm" required> <span id="manual-confirm-text">I confirm that this information is accurate to the best of my knowledge.</span></label>
       <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-library>Cancel</button><button type="submit" class="btn btn-primary" id="save-manual-appliance"><i data-feather="send"></i> Submit for Validation</button></div>
     </form>
@@ -164,6 +151,7 @@
 
 <script src="assets/js/api.js"></script>
 <script src="assets/js/shell.js"></script>
+<script src="assets/js/photo-picker.js"></script>
 <script src="assets/js/my-appliances.js"></script>
 </body>
 </html>

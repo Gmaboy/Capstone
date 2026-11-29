@@ -306,8 +306,9 @@ def backtest(series: pd.Series, customers: pd.Series) -> pd.DataFrame:
             err = test.to_numpy() - fc["forecast_mwh"].to_numpy()
             mape = float(np.mean(np.abs(err) / test.to_numpy()) * 100.0)
             rmse = float(np.sqrt(np.mean(err**2)))
-            rows.append((name, str(test_year), mape, rmse))
-    return pd.DataFrame(rows, columns=["model_name", "fold", "mape", "rmse"])
+            mae = float(np.mean(np.abs(err)))
+            rows.append((name, str(test_year), mape, rmse, mae))
+    return pd.DataFrame(rows, columns=["model_name", "fold", "mape", "rmse", "mae"])
 
 
 def select_model(bt: pd.DataFrame) -> tuple[str, bool]:

@@ -19,7 +19,7 @@
         <div>
           <div class="eyebrow">Crowdsourcing administration</div>
           <h2>Data Validation Dashboard</h2>
-          <p>Review household submissions before they enter preprocessing and forecasting datasets.</p>
+          <p>Review and validate household submissions. Validated records are kept separately from the GUIMELCO data used for forecasting.</p>
         </div>
         <div class="admin-live-status"><span></span> Database operational</div>
       </section>
@@ -31,7 +31,7 @@
         </article>
         <article class="card kpi-card">
           <div class="kpi-icon green"><i data-feather="check-circle"></i></div>
-          <div><div class="kpi-label">Approved Records</div><div class="kpi-value" id="admin-approved">—</div><div class="text-sm text-muted">Forecast-ready data</div></div>
+          <div><div class="kpi-label">Approved Records</div><div class="kpi-value" id="admin-approved">—</div><div class="text-sm text-muted">Validated household records</div></div>
         </article>
         <article class="card kpi-card">
           <div class="kpi-icon violet"><i data-feather="home"></i></div>
@@ -39,7 +39,7 @@
         </article>
         <article class="card kpi-card">
           <div class="kpi-icon blue"><i data-feather="database"></i></div>
-          <div><div class="kpi-label">Data Readiness</div><div class="kpi-value" id="admin-readiness">—</div><div class="text-sm text-muted">Approved / total records</div></div>
+          <div><div class="kpi-label">Approval Rate</div><div class="kpi-value" id="admin-readiness">—</div><div class="text-sm text-muted">Approved / total records</div></div>
         </article>
       </section>
 
@@ -108,8 +108,8 @@
         <div class="field"><label for="edit-model">Model</label><input id="edit-model" type="text" maxlength="80"></div>
         <div class="field"><label for="edit-category">Category</label><select id="edit-category"></select></div>
         <div class="field"><label for="edit-source">Information source</label><select id="edit-source">
-          <option value="nameplate_label">Nameplate Label</option><option value="user_manual">User Manual</option>
-          <option value="retailer_specs">Retailer Specs</option><option value="manual_estimate">Manual Estimate</option>
+          <option value="nameplate_label">Nameplate Label</option><option value="user_manual" hidden>User Manual (old records)</option>
+          <option value="online_source">Online Source</option><option value="retailer_specs">Retailer Specs</option><option value="manual_estimate">Manual Estimate</option>
         </select></div>
       </div>
       <div class="hint">Each household keeps its own quantity and hours per day.</div>

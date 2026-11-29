@@ -109,5 +109,40 @@
     };
   }
 
-  window.ElectroAnalytics = { dataBadge, modelCard, emptyState, initInfoButtons, breakdownIndex, explainMonth, forecastTooltip };
+  // Label each forecast month busy / quiet / average by its forecast value (top 3, bottom 3, rest),
+  // so the label always matches the numbers the user sees in the table.
+  function seasonRanks(forecast) {
+    const scored = forecast
+      .filter(r => Number.isFinite(r.forecast_mwh))
+      .slice()
+      .sort((a, b) => b.forecast_mwh - a.forecast_mwh);
+    const ranks = {};
+    if (scored.length < 6) return ranks;
+    scored.forEach((r, i) => { ranks[`${r.year}-${r.month}`] = i < 3 ? 'busy' : i >= scored.length - 3 ? 'quiet' : 'average'; });
+    return ranks;
+  }
+
+  // Plain answer to "Why this number?" for one forecast month, built only from the model's numbers.
+  // lastYear is the latest real value for the same month; rank is 'busy' | 'quiet' | 'average' | undefined.
+  function whyMonth({ forecast, lastYear, rank }) {
+    const name = MONTH_NAMES[forecast.month - 1];
+    const lines = [];
+    if (lastYear && Number.isFinite(lastYear.energy_mwh) && lastYear.energy_mwh > 0) {
+      const pct = (forecast.forecast_mwh - lastYear.energy_mwh) / lastYear.energy_mwh * 100;
+      const then = `${name} ${lastYear.year} (${num(lastYear.energy_mwh)} MWh)`;
+      if (Math.abs(pct) < 1) lines.push(`That's <b>about the same as ${esc(then)}</b>.`);
+      else if (pct > 0) lines.push(`That's <b>${esc(num(pct))}% more than ${esc(then)}</b>, because homes in Guimaras have been using a little more electricity every year.`);
+      else lines.push(`That's <b>${esc(num(Math.abs(pct)))}% less than ${esc(then)}</b>.`);
+    }
+    if (rank === 'busy') lines.push(`<b>${esc(name)} is one of the busiest months</b> in this forecast.`);
+    else if (rank === 'quiet') lines.push(`<b>${esc(name)} is one of the quietest months</b> in this forecast.`);
+    else if (rank === 'average') lines.push(`${esc(name)} is an <b>average month</b> in this forecast, not especially busy or quiet.`);
+    if (Number.isFinite(forecast.lo80) && Number.isFinite(forecast.hi80)) {
+      lines.push(`We're fairly sure it will be <b>between ${esc(num(forecast.lo80))} and ${esc(num(forecast.hi80))} MWh</b>.`);
+    }
+    return `<b class="why-title">Why about ${esc(num(forecast.forecast_mwh))} MWh in ${esc(name)} ${esc(forecast.year)}?</b>
+      <ul class="why-list">${lines.map(l => `<li>${l}</li>`).join('')}</ul>`;
+  }
+
+  window.ElectroAnalytics = { dataBadge, modelCard, emptyState, initInfoButtons, breakdownIndex, explainMonth, forecastTooltip, seasonRanks, whyMonth };
 })();

@@ -10,7 +10,7 @@
     return {
       nameplate_label:'Nameplate label',
       user_manual:'User manual',
-      retailer_specs:'Retailer specifications',
+      retailer_specs:'Retailer specifications', online_source:'Online source',
       manual_estimate:'Manual estimate',
       electric_bill:'Electric bill',
       meter_reading:'Meter reading',

@@ -40,7 +40,7 @@
       <tr>
         <td data-label="Submission"><div class="submission-title"><span class="source-icon ${item.submission_type==='appliance'?'pending':'neutral'}"><i data-feather="${typeIcon(item.submission_type)}"></i></span><span><b>${ElectroAPI.escapeHTML(item.title)}</b><small>${ElectroAPI.titleCase(item.submission_type)} · ${ElectroAPI.escapeHTML(item.category_name)}</small></span></div></td>
         <td data-label="Contributor"><div class="record-title"><b>${ElectroAPI.escapeHTML(item.contributor)}</b><small>${ElectroAPI.escapeHTML([item.barangay,item.municipality].filter(Boolean).join(', '))}</small></div></td>
-        <td data-label="Details"><b>${ElectroAPI.escapeHTML(item.details)}</b><div class="text-sm text-muted">${ElectroAPI.titleCase(item.source_of_info)}${item.submission_type==='consumption' ? ` · ${item.has_bill_image ? 'Bill picture attached' : 'No bill picture'}` : ''}</div></td>
+        <td data-label="Details"><b>${ElectroAPI.escapeHTML(item.details)}</b><div class="text-sm text-muted">${ElectroAPI.titleCase(item.source_of_info)}${item.submission_type==='consumption' ? ` · ${item.has_bill_image ? 'Bill picture attached' : 'No bill picture'}` : ''}${item.submission_type==='appliance' && item.source_of_info==='nameplate_label' ? ` · ${Number(item.has_nameplate_image) ? 'Nameplate photo attached' : 'No nameplate photo'}` : ''}</div></td>
         <td data-label="Updated">${ElectroAPI.formatDate(item.updated_at)}</td>
         <td data-label="Status">${ElectroAPI.statusBadge(Number(item.removed) ? 'removed' : item.verification_status)}</td>
         <td data-label="Actions"><button type="button" class="btn btn-outline btn-sm" data-review="${item.submission_type}:${item.submission_id}">${state.user.role==='admin' ? 'Review' : 'View'}</button></td>
@@ -107,6 +107,8 @@
       <div><small>Category</small><b>${ElectroAPI.escapeHTML(item.category_name)}</b></div>
       <div><small>Submitted Value</small><b>${ElectroAPI.escapeHTML(item.details)}</b></div>
       <div><small>Information Source</small><b>${ElectroAPI.titleCase(item.source_of_info)}</b></div>
+      ${item.submission_type === 'appliance' && item.source_of_info === 'nameplate_label' ? `<div><small>Nameplate Photo</small>${Number(item.has_nameplate_image) ? `<a class="btn btn-outline btn-sm" href="/api/appliances/${item.submission_id}/nameplate-image" target="_blank" rel="noopener"><i data-feather="image"></i> View Nameplate Photo</a>` : '<b>Not attached</b>'}</div>` : ''}
+      ${item.submission_type === 'appliance' ? `<div><small>Source Link</small>${/^https?:\/\//i.test(item.source_url || '') ? `<a class="source-link" href="${ElectroAPI.escapeHTML(item.source_url)}" target="_blank" rel="noopener noreferrer nofollow" title="${ElectroAPI.escapeHTML(item.source_url)}"><i data-feather="external-link"></i>${ElectroAPI.escapeHTML(new URL(item.source_url).hostname)}</a>` : '<b>Not provided</b>'}</div>` : ''}
       <div><small>Current Status</small>${ElectroAPI.statusBadge(Number(item.removed) ? 'removed' : item.verification_status)}</div>
       ${item.submission_type === 'consumption' ? `<div><small>Bill Evidence</small>${item.has_bill_image ? `<a class="btn btn-outline btn-sm" href="/api/consumption/${item.submission_id}/bill-image" target="_blank" rel="noopener"><i data-feather="image"></i> View Bill Picture</a>` : '<b>Not attached</b>'}</div>` : ''}`;
     // Approved submissions are final: appliances can be corrected or removed, bills deleted, always with a reason.
@@ -190,6 +192,8 @@
     $('#edit-brand').value = item.brand || '';
     $('#edit-model').value = item.model || '';
     $('#edit-category').value = item.category_id;
+    // "User manual" is retired; show it only for old records that still use it.
+    $('#edit-source option[value=user_manual]').hidden = item.source_of_info !== 'user_manual';
     $('#edit-source').value = item.source_of_info;
     $('#review-edit').hidden = false;
     $('#edit-submission span').textContent = 'Save & notify';
