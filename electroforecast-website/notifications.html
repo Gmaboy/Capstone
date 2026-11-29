@@ -62,7 +62,7 @@ ElectroShell.mount('notifications', 'Notifications', { dateRange:false });
     report_ready: ['file-text', 'var(--warning-bg)', 'var(--warning)'],
     system: ['info', 'var(--grey-100)', 'var(--grey-600)']
   };
-  const SOURCES = { nameplate_label:'Nameplate label', user_manual:'User manual', retailer_specs:'Retailer specifications', manual_estimate:'Manual estimate', electric_bill:'Electric bill', meter_reading:'Meter reading', utility_portal:'Utility portal', manual_entry:'Manual entry' };
+  const SOURCES = { nameplate_label:'Nameplate label', user_manual:'User manual', retailer_specs:'Retailer specifications', online_source:'Online source', manual_estimate:'Manual estimate', electric_bill:'Electric bill', meter_reading:'Meter reading', utility_portal:'Utility portal', manual_entry:'Manual entry' };
   const when = ts => ts ? ElectroAPI.formatDate(String(ts).replace(' ', 'T') + 'Z', { year:'numeric', month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
   let items = [];
   let open = null;

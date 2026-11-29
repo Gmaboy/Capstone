@@ -138,7 +138,7 @@ def train(
         series, customers = real_series(anchors, cfg)
         bt = backtest(series, customers)
         best, beats = select_model(bt)
-        means = bt.groupby("model_name")[["mape", "rmse"]].mean()
+        means = bt.groupby("model_name")[["mape", "rmse", "mae"]].mean()
         fc = forecast_monthly(series, customers, best)
         m_metrics = {
             "backtest": bt.to_dict(orient="records"),
@@ -146,8 +146,10 @@ def train(
             "beats_baseline": bool(beats),
             "mean_mape": float(means.loc[best, "mape"]),
             "mean_rmse": float(means.loc[best, "rmse"]),
+            "mean_mae": float(means.loc[best, "mae"]),
             "baseline_mean_mape": float(means.loc["seasonal_naive", "mape"]),
             "baseline_mean_rmse": float(means.loc["seasonal_naive", "rmse"]),
+            "baseline_mean_mae": float(means.loc["seasonal_naive", "mae"]),
             "nested": nested_metric(bt),
         }
         breakdown = forecast_breakdown(series, customers, best)

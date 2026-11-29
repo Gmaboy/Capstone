@@ -178,7 +178,7 @@ def test_household_cannot_change_specs_of_own_approved_submission(app_db):
             "AND a.copied_from_appliance_id IS NULL LIMIT 1", (HOUSEHOLD_LOGIN["email"],)).fetchone()[0]
     r = household.patch(f"/api/appliances/{appliance_id}", json={
         "appliance_name": "Changed", "category_id": 1, "power_rating_watts": 10, "quantity": 1,
-        "avg_daily_usage_hours": 1, "source_of_info": "user_manual"})
+        "avg_daily_usage_hours": 1, "source_of_info": "retailer_specs"})
     assert r.status_code == 409
 
 

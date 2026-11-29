@@ -83,3 +83,4 @@ def test_seasonal_naive_metrics_match_hand_computation():
     pred = np.array([ANCHORS.monthly_mwh[(2024, m)] for m in range(1, 13)])
     assert row.mape == pytest.approx(np.mean(np.abs(actual - pred) / actual) * 100)
     assert row.rmse == pytest.approx(np.sqrt(np.mean((actual - pred) ** 2)))
+    assert row.mae == pytest.approx(np.mean(np.abs(actual - pred)))

@@ -41,6 +41,9 @@ def test_run_contents_and_versions(loaded_small_db, tmp_path):
     metrics = json.loads((tmp_path / "r" / "metrics.json").read_text())
     assert {"monthly_energy", "annual_peak", "demand_class", "backtest"} <= set(metrics)
     assert "beats_baseline" in metrics["monthly_energy"]
+    me = metrics["monthly_energy"]
+    assert me["mean_mae"] > 0 and me["baseline_mean_mae"] > 0
+    assert all({"mape", "rmse", "mae"} <= set(r) for r in metrics["backtest"])
     nested = metrics["monthly_energy"]["nested"]
     assert nested["selected_on"] == "2024" and nested["model"] in CANDIDATES
     assert {"mape_2025", "rmse_2025", "baseline_mape_2025"} <= set(nested)

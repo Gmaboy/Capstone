@@ -10,7 +10,7 @@
     return {
       nameplate_label:'Nameplate label',
       user_manual:'User manual',
-      retailer_specs:'Retailer specifications',
+      retailer_specs:'Retailer specifications', online_source:'Online source',
       manual_estimate:'Manual estimate'
     }[value] || ElectroAPI.titleCase(value);
   }
@@ -61,8 +61,6 @@
       $('#catalog-category').innerHTML += state.categories.map(item =>
         `<option value="${ElectroAPI.escapeHTML(item.category_name)}">${ElectroAPI.escapeHTML(item.category_name)}</option>`
       ).join('');
-      $('#catalog-approved').textContent = state.appliances.length;
-      $('#catalog-contributors').textContent = state.appliances.reduce((total,item)=>total + Number(item.contributor_count),0);
       render();
       $('#catalog-search').addEventListener('input',render);
       $('#catalog-category').addEventListener('change',render);

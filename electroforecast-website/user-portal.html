@@ -24,14 +24,14 @@
         <button class="btn btn-primary" id="quick-add-appliance"><i data-feather="plus"></i> Add Appliance</button>
       </section>
 
-      <section class="grid grid-4 portal-kpis" aria-label="Household summary">
+      <section class="grid grid-4 portal-kpis has-feature" aria-label="Household summary">
+        <article class="card kpi-card kpi-feature">
+          <div class="kpi-icon amber"><i data-feather="activity"></i></div>
+          <div><div class="kpi-label">Estimated Daily Load</div><div class="kpi-value" id="stat-daily">—</div><div class="text-sm text-muted">From appliance usage</div></div>
+        </article>
         <article class="card kpi-card">
           <div class="kpi-icon blue"><i data-feather="zap"></i></div>
           <div><div class="kpi-label">Registered Appliances</div><div class="kpi-value" id="stat-appliances">—</div><div class="text-sm text-muted">Household inventory</div></div>
-        </article>
-        <article class="card kpi-card">
-          <div class="kpi-icon amber"><i data-feather="activity"></i></div>
-          <div><div class="kpi-label">Estimated Daily Load</div><div class="kpi-value" id="stat-daily">—</div><div class="text-sm text-muted">From appliance usage</div></div>
         </article>
         <article class="card kpi-card">
           <div class="kpi-icon green"><i data-feather="bar-chart-2"></i></div>
@@ -41,20 +41,11 @@
           <div class="kpi-icon violet"><i data-feather="clock"></i></div>
           <div><div class="kpi-label">Pending Validation</div><div class="kpi-value" id="stat-pending">—</div><div class="text-sm text-muted">Awaiting administrator review</div></div>
         </article>
-      </section>
-
-      <section class="card readiness-card" id="submissions">
-        <div class="readiness-copy">
-          <div class="readiness-icon"><i data-feather="database"></i></div>
-          <div>
-            <h3>Forecast Data Readiness</h3>
-            <p>Only administrator-approved appliance and monthly consumption records are prepared for model preprocessing.</p>
-          </div>
-        </div>
-        <div class="readiness-meter">
-          <div class="readiness-number"><span id="readiness-value">0%</span><small id="readiness-detail">0 of 0 records approved</small></div>
-          <div class="bar-track"><div class="bar-fill" id="readiness-bar" style="width:0%"></div></div>
-        </div>
+        <article class="card kpi-card" id="submissions">
+          <div class="kpi-icon cyan"><i data-feather="check-circle"></i></div>
+          <div class="kpi-body"><div class="kpi-label">Approved Records</div><div class="kpi-value" id="readiness-value">0%</div><div class="text-sm text-muted" id="readiness-detail">0 of 0 records approved</div>
+            <div class="bar-track kpi-bar"><div class="bar-fill" id="readiness-bar" style="width:0%"></div></div></div>
+        </article>
       </section>
 
       <section class="card portal-section" id="appliances">
@@ -110,7 +101,7 @@
         <div class="field"><label for="appliance-quantity">Quantity *</label><input type="number" id="appliance-quantity" name="quantity" min="1" max="50" value="1" required></div>
         <div class="field"><label for="appliance-hours">Average Hours / Day *</label><input type="number" id="appliance-hours" name="avg_daily_usage_hours" min="0" max="24" step="0.1" required></div>
       </div>
-      <div class="field"><label for="appliance-source">Source of Information *</label><select id="appliance-source" name="source_of_info" required><option value="nameplate_label">Nameplate label</option><option value="user_manual">User manual</option><option value="retailer_specs">Retailer specifications</option><option value="manual_estimate">Manual estimate</option></select><div class="hint">A nameplate label or user manual gives administrators stronger validation evidence.</div></div>
+      <div class="field"><label for="appliance-source">Source of Information *</label><select id="appliance-source" name="source_of_info" required><option value="nameplate_label">Nameplate label</option><option value="online_source">Online source (website / Google search)</option><option value="retailer_specs">Retailer specifications</option><option value="manual_estimate">Manual estimate</option></select><div class="hint">A nameplate label or user manual gives administrators stronger validation evidence.</div></div>
       <label class="checkbox-row form-confirmation"><input type="checkbox" required> I confirm that this information is accurate to the best of my knowledge.</label>
       <div class="modal-actions"><button type="button" class="btn btn-secondary" data-close-modal>Cancel</button><button type="submit" class="btn btn-primary" id="save-appliance"><i data-feather="send"></i> Submit for Validation</button></div>
     </form>
