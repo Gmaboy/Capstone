@@ -328,6 +328,17 @@ tbody tr:hover{background:var(--grey-100);}
 .chart-tip{position:absolute; top:6px; z-index:5; width:min(250px, 80%); padding:10px 12px; background:var(--surface); color:var(--grey-800); border:1px solid var(--grey-300); border-radius:var(--radius); box-shadow:var(--shadow-md); font-size:12px; line-height:1.45; pointer-events:none;}
 .chart-tip[hidden]{display:none;}
 .chart-tip b{color:var(--primary);}
+/* Forecast table: "Why?" button and its plain-language answer */
+.why-cell{width:1%; text-align:right; white-space:nowrap;}
+.why-btn{min-height:32px; padding:6px 14px; border:1px solid var(--primary); border-radius:99px; background:transparent; color:var(--primary); font:inherit; font-size:12.5px; font-weight:700; cursor:pointer;}
+.why-btn:hover, .why-btn[aria-expanded="true"]{background:var(--primary-50);}
+.why-btn:focus-visible{outline:2px solid var(--primary); outline-offset:2px;}
+.why-row[hidden]{display:none;}
+.why-row td{white-space:normal; padding-top:0;}
+.why-answer{padding:12px 14px; border-radius:10px; background:var(--primary-50); color:var(--grey-800); font-size:13.5px; line-height:1.6;}
+.why-title{display:block; color:var(--dark); margin-bottom:4px;}
+.why-list{margin:0; padding-left:18px;}
+.why-list b{color:var(--dark);}
 .chart-tip > b:first-child{display:block; font-size:13px; margin-bottom:4px;}
 .chart-tip p{margin:4px 0 0;}
 .chart-tip .chart-tip-range{color:var(--grey-600);}

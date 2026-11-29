@@ -45,8 +45,8 @@
           <div class="card-head"><h3>Forecast Summary</h3><div class="card-sub">First 12 forecast months</div></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Month</th><th>Forecast (MWh)</th><th>Lower 80%</th><th>Upper 80%</th></tr></thead>
-              <tbody id="forecastRows"><tr><td colspan="4" class="text-muted">Loading…</td></tr></tbody>
+              <thead><tr><th>Month</th><th>Forecast (MWh)</th><th>Lower 80%</th><th>Upper 80%</th><th><span class="sr-only">Explanation</span></th></tr></thead>
+              <tbody id="forecastRows"><tr><td colspan="5" class="text-muted">Loading…</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -138,9 +138,23 @@ ElectroShell.mount('forecasting', 'Forecasting', { dateRange:false });
       options:{ plugins:{ legend:{ display:false } }, maintainAspectRatio:false }
     });
 
-    document.getElementById('forecastRows').innerHTML = monthly.forecast.slice(0, 12).map(r =>
-      `<tr><td>${esc(longLabel(r))}</td><td>${esc(mwh(r.forecast_mwh))}</td><td>${esc(mwh(r.lo80))}</td><td>${esc(mwh(r.hi80))}</td></tr>`
+    const firstYear = monthly.forecast.slice(0, 12);
+    const ranks = ElectroAnalytics.seasonRanks(firstYear);
+    // Latest real value for each calendar month, for the "compared with last year" sentence.
+    const latestActual = {};
+    monthly.history.forEach(h => { if (!latestActual[h.month] || h.year > latestActual[h.month].year) latestActual[h.month] = h; });
+    const tbody = document.getElementById('forecastRows');
+    tbody.innerHTML = firstYear.map((r, i) =>
+      `<tr><td>${esc(longLabel(r))}</td><td>${esc(mwh(r.forecast_mwh))}</td><td>${esc(mwh(r.lo80))}</td><td>${esc(mwh(r.hi80))}</td>
+        <td class="why-cell"><button class="why-btn" type="button" aria-expanded="false" aria-controls="why-${i}" aria-label="Why this forecast for ${esc(longLabel(r))}?">Why?</button></td></tr>
+      <tr class="why-row" id="why-${i}" hidden><td colspan="5"><div class="why-answer">${ElectroAnalytics.whyMonth({ forecast: r, lastYear: latestActual[r.month], rank: ranks[`${r.year}-${r.month}`] })}</div></td></tr>`
     ).join('');
+    tbody.querySelectorAll('.why-btn').forEach(btn => btn.addEventListener('click', () => {
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = open ? 'Hide' : 'Why?';
+      document.getElementById(btn.getAttribute('aria-controls')).hidden = !open;
+    }));
     if (window.feather) feather.replace();
   }
 
